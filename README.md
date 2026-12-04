@@ -1,66 +1,64 @@
 # Roblox Breakout Radar
 
-A program that reads one snapshot of Roblox game records and ranks the
-under-visited games (under 25,000 total visits) most likely to pass
-100,000 visits within the next 30 days.
+Reads one snapshot of Roblox game records and ranks the under-visited
+games (under 25,000 total visits) most likely to pass 100,000 visits
+within the next 30 days.
 
-## Run
+## Running it
 
-The grader mounts one snapshot at `/input/<id>.in` and reads the answer
+The grader mounts a snapshot at `/input/<id>.in` and reads the answer
 from `/output/<id>.out`:
 
 ```sh
 python3 main.py
 ```
 
-For a local check on a single file:
+A single file can be checked locally with:
 
 ```sh
 python3 main.py path/to/snapshot.in path/to/answer.out
 ```
 
-Pure Python standard library, deterministic, no network. Runs in ~0.01 s
+Pure Python standard library, deterministic, no network, about 0.01 s
 per snapshot.
 
-## How it ranks
+## Ranking method
 
-Two logistic regressions fitted on the 12 public practice snapshots that
-ship with the bounty kit — one for new launches (released 5 days ago or
-less) and one for older games — because a launch ramp and a steady climb
-are different signals.
+Two logistic regressions fitted on the kit's 12 public practice
+snapshots: one for fresh launches (released at most 5 days ago) and one
+for older games. A launch ramp and a steady climb carry different
+information, so they get separate models.
 
-Per game, the features are:
+Each game is scored from 12 features:
 
 - **Level vs. need** — current daily visits (mean of the last three
-  non-zero days, and the last day) against the daily visits still needed
-  to reach 100,000 in 30 days.
-- **Growth** — the log-linear slope of daily visits over the days the
-  game actually had visits, plus the share of day-to-day rises.
-- **Spike penalty** — a big day long before the snapshot that has since
-  faded (max daily before the last 3 days, relative to the current level)
-  is a one-day spike, not growth. A recent high day is not penalised.
-- **Staying power** — share of visits that became favorites, and average
-  session length. Among fast growers, high favorites predict a much
-  longer growth run.
-- **Smoothness and pace** — residual scatter around the growth trend, and
-  visits accumulated per day since release.
+  days with visits, plus the last day) against the daily visits still
+  needed to reach 100,000 in 30 days.
+- **Growth** — log-linear slope of daily visits over the days the game
+  actually had visits, and the share of day-to-day rises.
+- **Faded-spike penalty** — a big day well before the snapshot (max
+  daily before the last 3 days, relative to the current level) is a
+  one-day spike, not growth. A recent high day is not penalised.
+- **Staying power** — favorites share and average session length.
+  Among fast growers, high favorites predict a much longer growth run.
+- **Smoothness and pace** — scatter of log daily visits around their
+  trend, and visits accumulated per day since release.
 
-The snapshot itself sets the list length, through the platform drift
-(last 3 days vs. first 3 days of daily visits, for all games and for the
-established ones):
+The snapshot sets the list length via platform drift (last 3 days vs.
+first 3 days of daily visits, for all games and for established ones):
 
 - Established games drifting down (ratio ≤ 0.92): a week where nothing
   breaks out — the answer is an empty list.
-- Quiet week: the 3 most likely games.
-- Normal week: the 6 most likely.
-- Viral week (established drift ≥ 1.20, or total drift ≥ 1.60): all 10.
+- Quiet week: 3 picks. Normal week: 6 picks.
+- Viral week (established drift ≥ 1.20, or total drift ≥ 1.60): 10 picks.
 
 Only games with a modelled breakout probability of at least 0.05 are
-listed. Every pick is an eligible game, at most 10, most likely first.
+listed, most likely first.
 
 ## Results on the public examples
 
-Scored with the kit's own checker (`examples/reference/checker/pack/main.ts`):
+Scored with the kit's own checker
+(`examples/reference/checker/pack/main.ts`):
 
 | case | kind | score | bar 0.4 |
 | --- | --- | --- | --- |
@@ -72,7 +70,7 @@ Scored with the kit's own checker (`examples/reference/checker/pack/main.ts`):
 
 8 of the 12 practice snapshots pass at the 0.4 bar (9 of 13 cases
 including the example). Leave-one-snapshot-out validation of the same
-model and policy gives the same 8 of 12, so the result is not fitted to
-one lucky week. The remaining misses are mostly games that were flat at
-the snapshot and only started rising afterwards — nothing in the data
-shows those coming.
+model and policy also gives 8 of 12, so the result is not fitted to one
+lucky week. Most remaining misses are games that were flat at the
+snapshot and only started rising afterwards — nothing in the data shows
+those coming.
